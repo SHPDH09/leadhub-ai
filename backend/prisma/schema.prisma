@@ -1,0 +1,461 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  FARMER
+  FARMER_MITRA
+  FPO_ADMIN
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum LandUnit {
+  ACRE
+  DECIMAL
+  HECTARE
+}
+
+enum LandOwnership {
+  OWN
+  LEASED
+  FAMILY_LAND
+}
+
+enum IrrigationType {
+  BOREWELL
+  CANAL
+  RAINFED
+  POND
+  OTHER
+}
+
+enum FarmingType {
+  AGRICULTURE
+  HORTICULTURE
+  DAIRY
+  LIVESTOCK
+  MIXED_FARMING
+}
+
+enum BenefitCategory {
+  AGRICULTURE
+  HORTICULTURE
+  DAIRY
+  LIVESTOCK
+  IRRIGATION
+  MACHINERY
+  INSURANCE
+  LOANS
+  TRAINING
+  SUBSIDY
+  SEEDS
+  FERTILIZER
+  STORAGE
+  MARKET
+  FPO
+}
+
+enum BenefitStatus {
+  DRAFT
+  UNDER_REVIEW
+  VERIFIED
+  PUBLISHED
+  EXPIRED
+}
+
+enum BenefitType {
+  SCHEME
+  SUBSIDY
+  TRAINING
+  LOAN
+  INSURANCE
+  MARKET
+  INFORMATION
+  OTHER
+}
+
+enum MatchRelevance {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum NotificationCategory {
+  IMPORTANT
+  NEW_BENEFIT
+  DEADLINE
+  FARMING
+  MARKET
+  DOCUMENTS
+  SYSTEM
+}
+
+enum NotificationChannel {
+  IN_APP
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum DocumentType {
+  AADHAAR
+  LAND_DOCUMENT
+  INCOME_CERTIFICATE
+  CASTE_CERTIFICATE
+  BANK_DOCUMENT
+  FARMER_CERTIFICATE
+  OTHER
+}
+
+enum DocumentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
+model User {
+  id            String    @id @default(uuid())
+  mobile        String    @unique
+  email         String?
+  role          UserRole  @default(FARMER)
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  farmerProfile       FarmerProfile?
+  farmerMitra         FarmerMitra?
+  fpoAdmin            Fpo?              @relation("FpoAdmin")
+  otpSessions         OtpSession[]
+  notifications       Notification[]
+  notificationPrefs   NotificationPreference?
+  auditLogs           AuditLog[]
+  documentsUploaded   Document[]        @relation("UploadedBy")
+
+  @@index([role])
+  @@index([mobile])
+}
+
+model OtpSession {
+  id        String   @id @default(uuid())
+  mobile    String
+  otp       String
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([mobile])
+}
+
+model State {
+  id        String     @id @default(uuid())
+  name      String
+  nameHi    String
+  code      String     @unique
+  districts District[]
+  createdAt DateTime   @default(now())
+}
+
+model District {
+  id        String   @id @default(uuid())
+  stateId   String
+  state     State    @relation(fields: [stateId], references: [id])
+  name      String
+  nameHi    String
+  code      String
+  blocks    Block[]
+  farmers   FarmerProfile[]
+  createdAt DateTime @default(now())
+
+  @@unique([stateId, code])
+  @@index([stateId])
+}
+
+model Block {
+  id         String          @id @default(uuid())
+  districtId String
+  district   District        @relation(fields: [districtId], references: [id])
+  name       String
+  nameHi     String
+  farmers    FarmerProfile[]
+  createdAt  DateTime        @default(now())
+
+  @@index([districtId])
+}
+
+model Crop {
+  id          String        @id @default(uuid())
+  name        String
+  nameHi      String
+  category    String?
+  isActive    Boolean       @default(true)
+  farmerCrops FarmerCrop[]
+  createdAt   DateTime      @default(now())
+
+  @@index([name])
+}
+
+model FarmerProfile {
+  id                String          @id @default(uuid())
+  userId            String          @unique
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmerId          String          @unique
+  fullName          String
+  whatsappNumber    String?
+  gender            Gender?
+  dateOfBirth       DateTime?
+  age               Int?
+  village           String
+  pincode           String?
+  districtId        String
+  district          District        @relation(fields: [districtId], references: [id])
+  blockId           String?
+  block             Block?          @relation(fields: [blockId], references: [id])
+  totalLandArea     Float?
+  landUnit          LandUnit        @default(ACRE)
+  landOwnership     LandOwnership?
+  irrigationType    IrrigationType?
+  farmingType       FarmingType?
+  cattleCount       Int?
+  buffaloCount      Int?
+  poultryCount      Int?
+  hasTractor        Boolean         @default(false)
+  otherEquipment    String?
+  isOrganic         Boolean         @default(false)
+  fpoMember         Boolean         @default(false)
+  fpoId             String?
+  fpo               Fpo?            @relation(fields: [fpoId], references: [id])
+  photoUrl          String?
+  profileCompletion Int             @default(0)
+  registeredById    String?
+  farmerMitraId     String?
+  farmerMitra       FarmerMitra?    @relation(fields: [farmerMitraId], references: [id])
+  crops             FarmerCrop[]
+  benefitMatches    FarmerBenefitMatch[]
+  documents         Document[]
+  fpoMemberships    FpoMember[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([farmerId])
+  @@index([districtId])
+  @@index([blockId])
+  @@index([fpoId])
+  @@index([farmerMitraId])
+}
+
+model FarmerCrop {
+  id        String        @id @default(uuid())
+  farmerId  String
+  farmer    FarmerProfile @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  cropId    String
+  crop      Crop          @relation(fields: [cropId], references: [id])
+  isPrimary Boolean       @default(false)
+  createdAt DateTime      @default(now())
+
+  @@unique([farmerId, cropId])
+  @@index([farmerId])
+  @@index([cropId])
+}
+
+model Benefit {
+  id              String           @id @default(uuid())
+  name            String
+  nameHi          String?
+  description     String
+  descriptionHi   String?
+  category        BenefitCategory
+  benefitType     BenefitType      @default(SCHEME)
+  status          BenefitStatus    @default(DRAFT)
+  stateCode       String?
+  districtCodes   String[]         @default([])
+  blockCodes      String[]         @default([])
+  cropNames       String[]         @default([])
+  farmingTypes    FarmingType[]    @default([])
+  irrigationTypes IrrigationType[] @default([])
+  minLandArea     Float?
+  maxLandArea     Float?
+  landUnit        LandUnit?
+  minAge          Int?
+  maxAge          Int?
+  requiresFpo     Boolean          @default(false)
+  requiresOrganic Boolean          @default(false)
+  requiresTractor Boolean          @default(false)
+  incomeCriteria  String?
+  requiredDocs    String[]         @default([])
+  startDate       DateTime?
+  endDate         DateTime?
+  officialUrl     String?
+  applicationUrl  String?
+  sourceName      String
+  lastVerifiedAt  DateTime
+  publishedAt     DateTime?
+  createdById     String?
+  matches         FarmerBenefitMatch[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([status])
+  @@index([category])
+  @@index([endDate])
+}
+
+model FarmerBenefitMatch {
+  id             String         @id @default(uuid())
+  farmerId       String
+  farmer         FarmerProfile  @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  benefitId      String
+  benefit        Benefit        @relation(fields: [benefitId], references: [id], onDelete: Cascade)
+  relevanceScore Float
+  relevance      MatchRelevance
+  matchReasons   String[]       @default([])
+  eligibilityChecks Json?
+  isViewed       Boolean        @default(false)
+  isSaved        Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([farmerId, benefitId])
+  @@index([farmerId])
+  @@index([benefitId])
+  @@index([relevance])
+}
+
+model Document {
+  id           String         @id @default(uuid())
+  farmerId     String
+  farmer       FarmerProfile  @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  type         DocumentType
+  name         String
+  fileName     String
+  filePath     String
+  mimeType     String
+  fileSize     Int
+  expiryDate   DateTime?
+  status       DocumentStatus @default(PENDING)
+  uploadedById String?
+  uploadedBy   User?          @relation("UploadedBy", fields: [uploadedById], references: [id])
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([farmerId])
+}
+
+model Notification {
+  id          String               @id @default(uuid())
+  userId      String
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    NotificationCategory
+  title       String
+  titleHi     String?
+  description String
+  descriptionHi String?
+  source      String?
+  actionUrl   String?
+  benefitId   String?
+  isRead      Boolean              @default(false)
+  sentVia     NotificationChannel  @default(IN_APP)
+  createdAt   DateTime             @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([category])
+}
+
+model NotificationPreference {
+  id              String  @id @default(uuid())
+  userId          String  @unique
+  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inAppEnabled    Boolean @default(true)
+  smsEnabled      Boolean @default(false)
+  whatsappEnabled Boolean @default(true)
+  emailEnabled    Boolean @default(false)
+  newBenefits     Boolean @default(true)
+  deadlines       Boolean @default(true)
+  farmingAlerts   Boolean @default(true)
+  marketUpdates   Boolean @default(true)
+  documents       Boolean @default(true)
+}
+
+model FarmerMitra {
+  id                    String          @id @default(uuid())
+  userId                String          @unique
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                  String
+  village               String
+  districtId            String?
+  farmersRegistered     Int             @default(0)
+  activeFarmers         Int             @default(0)
+  successfulRegistrations Int           @default(0)
+  lastActivityAt        DateTime?
+  isActive              Boolean         @default(true)
+  assignedFarmers       FarmerProfile[]
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+}
+
+model Fpo {
+  id          String      @id @default(uuid())
+  name        String
+  nameHi      String?
+  districtId  String?
+  village     String?
+  adminUserId String      @unique
+  admin       User        @relation("FpoAdmin", fields: [adminUserId], references: [id])
+  isActive    Boolean     @default(true)
+  members     FpoMember[]
+  farmers     FarmerProfile[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model FpoMember {
+  id        String        @id @default(uuid())
+  fpoId     String
+  fpo       Fpo           @relation(fields: [fpoId], references: [id], onDelete: Cascade)
+  farmerId  String
+  farmer    FarmerProfile @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime      @default(now())
+  isActive  Boolean       @default(true)
+
+  @@unique([fpoId, farmerId])
+  @@index([fpoId])
+  @@index([farmerId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+model FarmerIdSequence {
+  id           String @id @default(uuid())
+  districtCode String @unique
+  lastNumber   Int    @default(0)
+}
