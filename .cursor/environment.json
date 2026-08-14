@@ -1,0 +1,11 @@
+{
+  "name": "Farmer Benefit Card",
+  "install": "npm install && npm run db:migrate -w backend && npm run db:seed -w backend",
+  "start": "sudo pg_ctlcluster 16 main start 2>/dev/null || true",
+  "terminals": [
+    {
+      "name": "dev",
+      "command": "npm run dev"
+    }
+  ]
+}
